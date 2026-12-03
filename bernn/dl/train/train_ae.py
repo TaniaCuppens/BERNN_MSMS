@@ -2230,12 +2230,11 @@ class TrainAE:
             traces: Same list as in the inputs arguments, except in now contains the MCC values
         """
         for group in ['train', 'valid', 'test']:
-            try:
-                preds, classes = np.concatenate(lists[group]['preds']).argmax(1), np.concatenate(
-                    lists[group]['classes'])
-            except Exception as e:
-                print(f"Error loading preds and classes: {e}")
-                pass
+            if not len(lists[group]['preds']):
+                traces[group]['mcc'] = float('nan')
+                continue
+            preds, classes = np.concatenate(lists[group]['preds']).argmax(1), np.concatenate(
+                lists[group]['classes'])
             traces[group]['mcc'] = MCC(preds, classes)
 
         return traces
