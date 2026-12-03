@@ -2,15 +2,6 @@
 # CUDA_VISIBLE_DEVICES = ""
 import os
 
-try:
-    from tensorboard.plugins.hparams import api as hp
-except Exception:  # Optional logging dependency.
-    hp = None
-
-try:
-    import tensorflow as tf
-except Exception:  # Optional logging dependency.
-    tf = None
 from sklearn.metrics import silhouette_score, adjusted_rand_score, adjusted_mutual_info_score
 from bernn.dl.models.pytorch.utils.metrics import rKBET, rLISI
 import numpy as np
@@ -49,21 +40,29 @@ def _get_umap_cls():
 # from bernn.utils.metrics import calculate_aic, calculate_bic
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis as LDA
 
-# It is useless to run TensorFlow on GPU here and it takes GPU RAM for nothing.
-# Keep package import lightweight when TensorFlow is not installed.
-if tf is not None:
-    physical_devices = tf.config.list_physical_devices('CPU')
-    tf.config.set_visible_devices(physical_devices)
+def _import_tensorboard_hparams():
+    """Import TensorFlow and TensorBoard hparams on first use.
+
+    Not at module level: importing TensorFlow before torch's compiler stack
+    (triton) can segfault, and only TensorboardLoggingAE needs them.
+    """
+    try:
+        import tensorflow as tf
+        from tensorboard.plugins.hparams import api as hp
+    except Exception as error:  # Optional logging dependency.
+        raise ImportError(
+            "TensorBoard logging requires tensorflow and tensorboard. "
+            "Install BERNN with the experiment-tracking/deep-learning extras."
+        ) from error
+    return tf, hp
 
 
 class TensorboardLoggingAE:
     def __init__(self, hparams_filepath, params, variational, zinb, tw, tl, dloss, pseudo,
                  train_after_warmup, berm, args):
-        if hp is None or tf is None:
-            raise ImportError(
-                "TensorBoard logging requires tensorflow and tensorboard. "
-                "Install BERNN with the experiment-tracking/deep-learning extras."
-            )
+        tf, hp = _import_tensorboard_hparams()
+        # It is useless to run TensorFlow on GPU here and it takes GPU RAM for nothing.
+        tf.config.set_visible_devices(tf.config.list_physical_devices('CPU'))
         self.params = params
         self.train_after_warmup = train_after_warmup
         self.tw = tw
@@ -169,6 +168,7 @@ class TensorboardLoggingAE:
         self.writer.flush()
 
     def logging(self, traces, metrics):
+        tf, hp = _import_tensorboard_hparams()
         with self.writer.as_default():
             hp.hparams({
                 'berm': self.berm,

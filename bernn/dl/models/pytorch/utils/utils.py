@@ -9,10 +9,6 @@ import torch
 from bernn.utils.mlflow_compat import mlflow, MLFLOW_AVAILABLE
 import sklearn
 import numpy as np
-try:
-    import tensorflow as tf
-except ImportError:  # TensorFlow is optional for lightweight/Python 3.13 installs.
-    tf = None
 from sklearn import metrics
 from sklearn.metrics import roc_auc_score, PrecisionRecallDisplay
 from sklearn.preprocessing import label_binarize, OneHotEncoder
@@ -67,7 +63,11 @@ def compute_class_triplet(ae, enc, pos_to_rec, neg_to_rec, domain, device,
 
 
 def _tf_make_ndarray(tensor_proto):
-    if tf is None:
+    # TensorFlow is imported here, not at module level: importing it before
+    # torch's compiler stack (triton) segfaults.
+    try:
+        import tensorflow as tf
+    except ImportError:  # TensorFlow is optional for lightweight/Python 3.13 installs.
         raise ImportError(
             "TensorFlow is required to decode TensorBoard tensors. "
             "Install BERNN with a TensorFlow-enabled extra to use this helper."

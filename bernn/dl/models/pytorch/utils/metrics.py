@@ -1,24 +1,25 @@
 # Libraries
 import numpy as np
 
-try:
-    from tensorflow.keras import backend as K
-except ImportError:  # TensorFlow is optional for lightweight/Python 3.13 installs.
-    K = None
-
 
 def _require_backend(backend):
-    if backend is None:
+    if backend is not None:
+        return backend
+    # TensorFlow is imported on first use, not at module level: importing it
+    # before torch's compiler stack (triton) segfaults.
+    try:
+        from tensorflow.keras import backend as K
+    except ImportError:  # TensorFlow is optional for lightweight/Python 3.13 installs.
         raise ImportError(
             "TensorFlow is required for this metric/loss helper. "
             "Install BERNN with a TensorFlow-enabled extra to use it."
         )
-    return backend
+    return K
 
 smooth = 1
 
 
-def jaccard_distance_loss(y_true, y_pred, smooth=100, backend=K):
+def jaccard_distance_loss(y_true, y_pred, smooth=100, backend=None):
     backend = _require_backend(backend)
     y_true_f = backend.flatten(y_true)
     y_pred_f = backend.flatten(y_pred)
@@ -28,7 +29,7 @@ def jaccard_distance_loss(y_true, y_pred, smooth=100, backend=K):
     return (1 - jac) * smooth
 
 
-def mean_length_error(y_true, y_pred, backend=K):
+def mean_length_error(y_true, y_pred, backend=None):
     backend = _require_backend(backend)
     y_true_f = backend.sum(backend.round(backend.flatten(y_true)))
     y_pred_f = backend.sum(backend.round(backend.flatten(y_pred)))
@@ -36,7 +37,7 @@ def mean_length_error(y_true, y_pred, backend=K):
     return backend.mean(backend.tanh(delta))
 
 
-def dice_coef(y_true, y_pred, backend=K):
+def dice_coef(y_true, y_pred, backend=None):
     backend = _require_backend(backend)
     y_true_f = backend.flatten(y_true)
     y_pred_f = backend.flatten(y_pred)
@@ -44,7 +45,7 @@ def dice_coef(y_true, y_pred, backend=K):
     return (2. * intersection + smooth) / (backend.sum(y_true_f) + backend.sum(y_pred_f) + smooth)
 
 
-def dice_coef_loss(y_true, y_pred, backend=K):
+def dice_coef_loss(y_true, y_pred, backend=None):
     return -dice_coef(y_true, y_pred, backend=backend)
 
 
@@ -60,7 +61,7 @@ def batch_f1_score(batch_score, class_score):
 
 # matthews_correlation
 def matthews_correlation(y_true, y_pred):
-    backend = _require_backend(K)
+    backend = _require_backend(None)
     y_pred_pos = backend.round(backend.clip(y_pred, 0, 1))
     y_pred_neg = 1 - y_pred_pos
 
