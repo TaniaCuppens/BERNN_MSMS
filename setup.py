@@ -112,6 +112,14 @@ else:
         "statsmodels",
     ]
 
+# Imported unconditionally by `import bernn`
+minimal_requirements += [
+    "torch>=2.1.0",
+    "torchvision>=0.16.0",
+    "tensorboard",
+    "tensorboardX",
+]
+
 # Optional packages that may cause conflicts - separate from core
 optional_requirements = [
     "shap",  # Can be problematic with some TensorFlow versions
