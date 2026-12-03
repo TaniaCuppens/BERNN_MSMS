@@ -1285,7 +1285,7 @@ class TrainAE:
                 mask = batch_ids == batch_id
                 if np.any(mask):
                     X.iloc[mask] = scaler[batch_id].transform(X.iloc[mask])
-        elif scaler is not None:
+        elif scaler is not None and scale != "none":
             X = pd.DataFrame(scaler.transform(X), columns=X.columns, index=X.index)
 
         X = X.round(4)
