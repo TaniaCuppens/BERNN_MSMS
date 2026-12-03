@@ -479,9 +479,11 @@ class TrainAE:
             )
 
             if X_test is None:
-                X_test = pd.DataFrame(columns=X.columns)
-                y_test_for_data = np.array([], dtype=int)
-                groups_test = np.array([])
+                # The training loop needs a non-empty test split: monitor on the
+                # validation rows (reported test metrics = validation metrics).
+                X_test = X_valid.copy()
+                y_test_for_data = np.asarray(y_valid).copy()
+                groups_test = groups_valid.copy()
             else:
                 if not isinstance(X_test, pd.DataFrame):
                     X_test = pd.DataFrame(X_test)
