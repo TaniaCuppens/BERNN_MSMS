@@ -841,7 +841,7 @@ class TrainAEThenClassifierHoldout(TrainAE):
                         warmup_disc_b = False
 
                     # End-of-epoch update (skip during warmup if set)
-                    if self.args.update_grid and epoch >= self.args.update_grid_warmup:
+                    if self.args.kan and self.args.update_grid and epoch >= self.args.update_grid_warmup:
                         updated = model.update_grids()
                         print(f"[epoch {epoch}] Updated {updated} KAN grids")
 
@@ -998,7 +998,7 @@ class TrainAEThenClassifierHoldout(TrainAE):
                     if self.log_dvclive:
                         log_num_neurons(getattr(self, 'live', None), n_neurons, init_n_neurons, mlops='dvclive', step=epoch)
                 # End-of-epoch update (skip during warmup if set)
-                if self.args.update_grid and epoch >= self.args.update_grid_warmup:
+                if self.args.kan and self.args.update_grid and epoch >= self.args.update_grid_warmup:
                     updated = ae.update_grids()
                     print(f"[epoch {epoch}] Updated {updated} KAN grids")
 
