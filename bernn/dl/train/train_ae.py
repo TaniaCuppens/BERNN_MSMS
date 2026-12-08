@@ -471,7 +471,7 @@ class TrainAE:
             if not isinstance(X_valid, pd.DataFrame):
                 X_valid = pd.DataFrame(X_valid)
             if groups_valid is None:
-                groups_valid = np.zeros(len(X_valid))
+                raise ValueError("Batch IDs are mandatory: provide groups_valid when X_valid is provided.")
             if not isinstance(groups_valid, np.ndarray):
                 groups_valid = np.array(groups_valid)
             assert len(X_valid) == len(y_valid) == len(groups_valid), (
@@ -488,7 +488,7 @@ class TrainAE:
                 if not isinstance(X_test, pd.DataFrame):
                     X_test = pd.DataFrame(X_test)
                 if groups_test is None:
-                    groups_test = np.zeros(len(X_test))
+                    raise ValueError("Batch IDs are mandatory: provide groups_test when X_test is provided.")
                 if not isinstance(groups_test, np.ndarray):
                     groups_test = np.array(groups_test)
                 assert len(X_test) == len(groups_test), "X_test and groups_test must have same length"
@@ -543,6 +543,8 @@ class TrainAE:
             self.data['batches']['train'] = np.array([batch_map[b] for b in self.data['batches']['train']])
             self.data['batches']['valid'] = np.array([batch_map[b] for b in self.data['batches']['valid']])
             # Assign test
+            if groups_test is None:
+                raise ValueError("Batch IDs are mandatory: provide groups_test when X_test is provided.")
             if not isinstance(groups_test, np.ndarray):
                 groups_test = np.array(groups_test)
             if not isinstance(X_test, pd.DataFrame):
@@ -1235,16 +1237,19 @@ class TrainAE:
         if batch_map is None:
             batch_map = {b: i for i, b in enumerate(getattr(self, "unique_batches", []))}
         mapped = []
+        unknown = []
         for batch in raw_groups:
             if batch in batch_map:
                 mapped.append(batch_map[batch])
+            elif str(batch) in batch_map:
+                mapped.append(batch_map[str(batch)])
             else:
-                try:
-                    mapped.append(batch_map[str(batch)])
-                    continue
-                except Exception:
-                    pass
-                mapped.append(batch)
+                unknown.append(batch)
+        # A raw value passed on as an index could silently select the scaler of another batch
+        if unknown:
+            raise ValueError(
+                f"Prediction batch ids not seen in fit(): {sorted(set(map(str, unknown)))}."
+            )
         return np.asarray(mapped)
 
     def _prepare_prediction_matrix(
@@ -1255,7 +1260,9 @@ class TrainAE:
         groups=None,
         return_batch_ids=False,
         preprocessed=False,
+        batch_ids=None,
     ):
+        # batch_ids: indices already mapped by fit() (self.data['batches']), used as is
         if not isinstance(X, pd.DataFrame):
             X = pd.DataFrame(X)
         X = X.copy()
@@ -1266,9 +1273,12 @@ class TrainAE:
 
         scale = getattr(self.args, "scaler", None)
         scaler = getattr(self, "scaler", None)
-        batch_ids = self._prediction_batch_ids(
-            len(X), groups_test=groups_test, batches_test=batches_test, groups=groups
-        )
+        if batch_ids is None:
+            batch_ids = self._prediction_batch_ids(
+                len(X), groups_test=groups_test, batches_test=batches_test, groups=groups
+            )
+        else:
+            batch_ids = np.asarray(batch_ids)
         if scale == "binarize":
             X[X > 0] = 1
             X[X <= 0] = 0
@@ -1346,7 +1356,7 @@ class TrainAE:
             inputs_df = pd.DataFrame(inputs_raw).copy()
             inputs, batch_ids = self._prepare_prediction_matrix(
                 inputs_df,
-                batches_test=batches,
+                batch_ids=batches,
                 return_batch_ids=True,
                 preprocessed=True,
             )
